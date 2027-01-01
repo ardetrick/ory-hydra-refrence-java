@@ -241,3 +241,7 @@ instead, use a Gradle composite build:
 ```
 ./gradlew build --include-build ../testcontainers-ory-hydra
 ```
+
+## License
+
+[MIT](LICENSE)
