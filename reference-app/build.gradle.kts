@@ -1,7 +1,19 @@
 plugins {
-    alias(libs.plugins.spring.boot)
+    java
+    alias(libs.plugins.freefair.lombok)
     alias(libs.plugins.spotless)
-    id("project.java-conventions")
+    alias(libs.plugins.spring.boot)
+    alias(libs.plugins.spring.dependency.management)
+}
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(21))
+    }
 }
 
 spotless {
