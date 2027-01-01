@@ -1,14 +1,13 @@
-# Approves Dependabot's minor and patch bumps and enables auto-merge on them.
-# GitHub then merges each one once branch protection is satisfied (the `build`
-# check passes and the branch is up to date). Major bumps are left for review.
+# Enables auto-merge on Dependabot's minor and patch bumps. GitHub then merges
+# each one once branch protection is satisfied (the `build` check passes and the
+# branch is up to date). Major bumps are left for review.
 #
 # main requires up-to-date branches and auto-merge does not update them, so a
-# PR that has fallen behind needs "Update branch" clicked. That re-runs this
-# workflow, which re-approves in case the previous approval was dismissed.
+# PR that has fallen behind needs "Update branch" clicked.
 name: Dependabot Auto-Merge
 
-# pull_request_target provides a token that can approve and merge. Never check
-# out or run the PR's code in this workflow.
+# pull_request_target provides a token that can merge, and always runs the
+# version of this file on main. Never check out or run the PR's code here.
 on:
   pull_request_target:
     branches: [ "main" ]
@@ -28,13 +27,12 @@ jobs:
         id: metadata
         # Pinned to a commit because this job has a write token.
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-      - name: Approve and enable auto-merge
+      - name: Enable auto-merge
+        # For a grouped PR, update-type is the highest bump in the group.
         if: >-
           steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
           steps.metadata.outputs.update-type == 'version-update:semver-minor'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
-        run: |
-          gh pr review --approve "$PR_URL"
-          gh pr merge --auto --squash "$PR_URL"
+        run: gh pr merge --auto --squash "$PR_URL"
