@@ -4,8 +4,6 @@ plugins {
 
 rootProject.name = "ory-hydra-reference"
 
-include("reference-app")
-
 dependencyResolutionManagement {
     versionCatalogs {
         create("libs") {
