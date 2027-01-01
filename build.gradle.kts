@@ -43,6 +43,7 @@ dependencies {
     testImplementation(libs.testcontainers.ory.hydra)
     testImplementation(libs.auth0.java.jwt)
     testImplementation(libs.microsoft.playwright)
+    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 }

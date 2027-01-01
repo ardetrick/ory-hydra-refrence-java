@@ -10,6 +10,7 @@
   <h1>Authorize access</h1>
   <p><strong>${clientName}</strong> wants to access your account. Choose what to allow.</p>
   <form action="/consent" method="post">
+    <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
     <input type="hidden" name="consentChallenge" value="${consentChallenge}" />
 
     <fieldset>

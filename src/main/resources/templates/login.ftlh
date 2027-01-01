@@ -10,6 +10,7 @@
   <h1>Log In</h1>
   <p><small>Demo credentials are pre-filled. Select Log in to continue.</small></p>
   <form action="/login/usernamePassword" method="post">
+    <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
     <input type="hidden" name="loginChallenge" value="${loginChallenge}" />
 
     <label for="loginEmail">Email</label>

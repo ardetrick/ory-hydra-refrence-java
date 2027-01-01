@@ -32,6 +32,8 @@ import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -188,6 +190,26 @@ public class OryHydraReferenceApplicationFunctionalTests {
     page.screenshot(screenshotPathProducer.screenshotOptionsForStepName("after-login-submit"));
 
     assertThat(page.content()).contains("invalid credentials try again");
+
+    // The error page is rendered by the POST itself, so its form needs a working CSRF token too.
+    page.locator("input[name=loginPassword]").fill("password");
+    page.locator("input[name=submit]").click();
+
+    page.waitForLoadState();
+    assertThat(page.url()).contains("/consent");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/login/usernamePassword", "/consent", "/logout", "/callback/exchange"})
+  void postWithoutCsrfTokenIsRejected(String path) throws IOException, InterruptedException {
+    val request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + springBootAppPort + path))
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .POST(HttpRequest.BodyPublishers.noBody())
+            .build();
+    val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+
+    assertThat(response.statusCode()).isEqualTo(403);
   }
 
   private URI getUriToInitiateFlow() {
