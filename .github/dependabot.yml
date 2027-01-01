@@ -1,10 +1,27 @@
 version: 2
+# Each ecosystem gets one PR for all its minor and patch bumps, so they are
+# tested together. Major bumps get their own PRs. The cooldown gives bad or
+# compromised releases time to be caught before they are proposed.
 updates:
   - package-ecosystem: "gradle"
     directory: "/"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      gradle-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      actions-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
