@@ -1,10 +1,16 @@
 version: 2
+# Minor and patch bumps auto-merge (see workflows/dependabot-auto-merge.yml), so
+# the cooldown gives bad or compromised releases time to be caught first.
 updates:
   - package-ecosystem: "gradle"
     directory: "/"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
