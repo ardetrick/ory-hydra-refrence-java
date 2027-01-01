@@ -19,6 +19,7 @@
   seeing the code. Here you click it so you can watch the step happen.</small></p>
 
   <form action="/callback/exchange" method="post">
+    <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
     <input type="hidden" name="code" value="${code!""}" />
     <input type="hidden" name="redirectUri" value="${redirectUri}" />
 

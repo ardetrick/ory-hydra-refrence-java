@@ -10,6 +10,7 @@
   <h1>Log Out</h1>
   <p>Do you want to log out ${subject}?</p>
   <form action="/logout" method="post">
+    <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
     <input type="hidden" name="logoutChallenge" value="${logoutChallenge}" />
 
     <div role="group">
