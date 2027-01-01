@@ -1,0 +1,39 @@
+# Approves Dependabot's minor and patch bumps and enables auto-merge on them.
+# GitHub then merges each one once branch protection is satisfied (the `build`
+# check passes and the branch is up to date). Major bumps are left for review.
+#
+# main requires up-to-date branches and auto-merge does not update them, so a
+# PR that has fallen behind needs "Update branch" clicked. That re-runs this
+# workflow, which re-approves in case the previous approval was dismissed.
+name: Dependabot Auto-Merge
+
+# pull_request_target provides a token that can approve and merge. Never check
+# out or run the PR's code in this workflow.
+on:
+  pull_request_target:
+    branches: [ "main" ]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    runs-on: ubuntu-latest
+    # Match on the PR author, not github.actor: the actor is whoever clicked
+    # "Update branch".
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v3.1.0
+      - name: Approve and enable auto-merge
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          gh pr review --approve "$PR_URL"
+          gh pr merge --auto --squash "$PR_URL"
