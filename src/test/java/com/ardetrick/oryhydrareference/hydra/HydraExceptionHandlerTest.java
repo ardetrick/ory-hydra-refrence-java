@@ -19,7 +19,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -31,7 +30,6 @@ class HydraExceptionHandlerTest {
   @MockitoBean LoginService loginService;
   @MockitoBean ConsentService consentService;
   @MockitoBean LogoutService logoutService;
-  @MockitoBean SecurityFilterChain securityFilterChain;
 
   private void failWith(RuntimeException e) {
     when(loginService.processInitialLoginRequest(any())).thenThrow(e);

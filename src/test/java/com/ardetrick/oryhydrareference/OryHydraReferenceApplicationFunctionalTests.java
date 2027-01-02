@@ -19,6 +19,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.net.CookieManager;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URLEncoder;
@@ -28,6 +29,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
@@ -191,6 +193,26 @@ public class OryHydraReferenceApplicationFunctionalTests {
     page.screenshot(screenshotPathProducer.screenshotOptionsForStepName("after-login-submit"));
 
     assertThat(page.content()).contains("invalid credentials try again");
+
+    // The error page is rendered by the POST itself, so its form needs a working CSRF token too.
+    page.locator("input[name=loginPassword]").fill("password");
+    page.locator("input[name=submit]").click();
+
+    page.waitForLoadState();
+    assertThat(page.url()).contains("/consent");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/login/usernamePassword", "/consent", "/logout", "/callback/exchange"})
+  void postWithoutCsrfTokenIsRejected(String path) throws IOException, InterruptedException {
+    val request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + springBootAppPort + path))
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .POST(HttpRequest.BodyPublishers.noBody())
+            .build();
+    val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+
+    assertThat(response.statusCode()).isEqualTo(403);
   }
 
   private URI getUriToInitiateFlow() {
@@ -670,13 +692,27 @@ public class OryHydraReferenceApplicationFunctionalTests {
   })
   public void submittingAStaleFormShowsTheExpiredPage(String path, String form)
       throws IOException, InterruptedException {
-    val request =
-        HttpRequest.newBuilder(URI.create("http://localhost:" + springBootAppPort + path))
-            .header("Content-Type", "application/x-www-form-urlencoded")
-            .POST(HttpRequest.BodyPublishers.ofString(form))
-            .build();
+    val appUri = "http://localhost:" + springBootAppPort;
+    val client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
 
-    val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    // The callback page renders a form without needing a Hydra request, so it can supply the
+    // session cookie and CSRF token that the POST needs to reach the controller.
+    val formPage =
+        client
+            .send(
+                HttpRequest.newBuilder(URI.create(appUri + "/callback")).build(),
+                HttpResponse.BodyHandlers.ofString())
+            .body();
+    val csrfInput = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"").matcher(formPage);
+    assertThat(csrfInput.find()).isTrue();
+    val csrfToken = URLEncoder.encode(csrfInput.group(1), StandardCharsets.UTF_8);
+
+    val request =
+        HttpRequest.newBuilder(URI.create(appUri + path))
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .POST(HttpRequest.BodyPublishers.ofString(form + "&_csrf=" + csrfToken))
+            .build();
+    val response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
     assertThat(response.statusCode()).isEqualTo(410);
     assertThat(response.body()).contains("This request has expired");

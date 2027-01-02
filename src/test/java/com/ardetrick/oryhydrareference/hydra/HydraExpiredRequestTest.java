@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ardetrick.testcontainers.OryHydraContainer;
 import java.net.URI;
+import java.net.URLDecoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -55,11 +57,15 @@ class HydraExpiredRequestTest {
               .headers()
               .firstValue("location")
               .orElseThrow();
+      // Decoded, as Spring does for the controllers: the challenge can end in "=" padding, and
+      // Hydra answers 404 rather than 401 if it receives that still percent-encoded.
       var challenge =
-          UriComponentsBuilder.fromUriString(loginRedirect)
-              .build()
-              .getQueryParams()
-              .getFirst("login_challenge");
+          URLDecoder.decode(
+              UriComponentsBuilder.fromUriString(loginRedirect)
+                  .build()
+                  .getQueryParams()
+                  .getFirst("login_challenge"),
+              StandardCharsets.UTF_8);
       assertThat(challenge).isNotBlank();
 
       Thread.sleep(Duration.ofSeconds(3));
