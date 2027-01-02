@@ -122,6 +122,22 @@ class HydraAdminClientTest {
     assertThatThrownBy(() -> call.accept(client)).isInstanceOf(HydraUnavailableException.class);
   }
 
+  @Test
+  void failingToListClientsIsAnOutageOnlyWhenHydraFails() {
+    respondWith(500, "{\"error\":\"error\"}");
+    assertThatThrownBy(() -> client.listOAuth2Clients())
+        .isInstanceOf(HydraUnavailableException.class);
+
+    // There is no challenge here that could be stale.
+    respondWith(404, NOT_FOUND);
+    assertThatThrownBy(() -> client.listOAuth2Clients())
+        .isExactlyInstanceOf(RuntimeException.class);
+
+    hydra.stop(0);
+    assertThatThrownBy(() -> client.listOAuth2Clients())
+        .isInstanceOf(HydraUnavailableException.class);
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {

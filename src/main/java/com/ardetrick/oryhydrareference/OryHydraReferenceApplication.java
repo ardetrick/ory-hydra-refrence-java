@@ -19,6 +19,9 @@ public class OryHydraReferenceApplication {
     // CSRF protection is on by default, so every form that POSTs to this app must include the
     // _csrf hidden input (see the templates).
     http.authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+        // Every request is permitted, so the only thing denied is a POST with a missing or expired
+        // CSRF token. For a real user that means the form was left open until the session ended.
+        .exceptionHandling(exceptions -> exceptions.accessDeniedPage(RequestExpiredController.PATH))
         // Spring Security's built-in LogoutFilter intercepts POST /logout before it can reach any
         // controller and redirects to its own /login?logout. This app's /logout is Hydra's logout
         // challenge endpoint, not an app-session logout, so the filter must be disabled for
