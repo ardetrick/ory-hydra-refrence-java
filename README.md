@@ -103,9 +103,11 @@ To run the app against a Hydra you manage yourself, configure your Hydra with th
 endpoints as the login, consent, and logout URLs (`URLS_LOGIN=http://localhost:8080/login`,
 and likewise `/consent` and `/logout`), then start the app with `./gradlew bootRun`. If your
 Hydra's admin API is not at the default `http://localhost:4445`, point the app at it with the
-`reference-app.hydra.base-path` property. The landing page at http://localhost:8080 lists whatever
-OAuth2 clients your Hydra already has and includes instructions for creating one. To see each step
-of the flow and token exchange as raw terminal commands, see
+`reference-app.hydra.base-path` property. Likewise, set `reference-app.hydra.public-base-path` if
+browsers do not reach its public API at `http://localhost:4444`. The landing page at
+http://localhost:8080 lists whatever OAuth2 clients your Hydra already has and includes
+instructions for creating one. To see each step of the flow and token exchange as raw terminal
+commands, see
 [walking the authorization code flow by hand](docs/manual-token-exchange.md).
 
 <details>
