@@ -9,6 +9,7 @@ import lombok.NonNull;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
+import okhttp3.OkHttpClient;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Service;
 import sh.ory.hydra.ApiException;
@@ -22,6 +23,9 @@ public class HydraAdminClient {
 
   @NonNull Properties properties;
 
+  // Holds the connection pool, so it is shared by all calls. It is safe for concurrent use.
+  OkHttpClient httpClient = new OkHttpClient();
+
   HydraAdminClient(@NonNull final HydraAdminClient.Properties properties) {
     this.properties = properties;
   }
@@ -31,7 +35,8 @@ public class HydraAdminClient {
   // afterwards (integration tests only learn Hydra's randomized port once it is running). A
   // dedicated ApiClient instance also avoids mutating the SDK's global default client.
   private OAuth2Api oAuth2Api() {
-    return new OAuth2Api(new sh.ory.hydra.ApiClient().setBasePath(properties.getBasePath()));
+    return new OAuth2Api(
+        new sh.ory.hydra.ApiClient(httpClient).setBasePath(properties.getBasePath()));
   }
 
   public List<OAuth2Client> listOAuth2Clients() {

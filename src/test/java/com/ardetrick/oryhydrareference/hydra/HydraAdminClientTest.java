@@ -9,6 +9,8 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -37,6 +39,7 @@ class HydraAdminClientTest {
   HydraAdminClient client;
   volatile int status;
   volatile String body;
+  final Set<InetSocketAddress> connections = ConcurrentHashMap.newKeySet();
 
   @BeforeEach
   void startStub() throws IOException {
@@ -44,6 +47,7 @@ class HydraAdminClientTest {
     hydra.createContext(
         "/",
         exchange -> {
+          connections.add(exchange.getRemoteAddress());
           exchange.getRequestBody().readAllBytes();
           byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
           exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -178,5 +182,16 @@ class HydraAdminClientTest {
     respondWith(400, "{\"error\":\"invalid_request\",\"error_description\":\"malformed\"}");
     assertThatThrownBy(() -> client.getLoginRequest("x"))
         .isExactlyInstanceOf(RuntimeException.class);
+  }
+
+  @Test
+  void callsReuseOneConnection() {
+    respondWith(200, "[]");
+
+    client.listOAuth2Clients();
+    client.listOAuth2Clients();
+    client.listOAuth2Clients();
+
+    assertThat(connections).hasSize(1);
   }
 }
