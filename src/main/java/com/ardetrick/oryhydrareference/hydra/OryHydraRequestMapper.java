@@ -11,10 +11,6 @@ public class OryHydraRequestMapper {
   private static final Long DEFAULT_SESSION_EXPIRATION_IN_SECONDS = 3600L;
 
   public static AcceptOAuth2LoginRequest map(@NonNull final AcceptLoginRequest acceptLoginRequest) {
-    // The subject becomes the `sub` claim in every token Hydra issues — it is the stable, unique
-    // identifier for the end user. Any string works, but it should never change or be reassigned.
-    // This demo uses the login email for readability; a production login app should prefer an
-    // immutable internal user ID (emails change and get recycled).
     return new AcceptOAuth2LoginRequest()
         .subject(acceptLoginRequest.subject())
         .remember(acceptLoginRequest.remember())
@@ -38,7 +34,11 @@ public class OryHydraRequestMapper {
   }
 
   private static AcceptOAuth2ConsentRequestSession getAcceptOAuth2ConsentRequestSession() {
-    // An example of setting custom claims.
+    // An example of setting custom claims. Real claims usually depend on the user and the granted
+    // scopes, neither of which is passed in here. ConsentService has both: the subject is on the
+    // OAuth2ConsentRequest it fetches, and it chooses the scopes to grant. It accepts consent both
+    // when the consent screen is skipped and when the form is submitted, so both paths need to
+    // supply the claims. Only include claims the granted scopes allow, such as email for `email`.
     record ExampleCustomClaims(String exampleCustomClaimKey) {}
 
     return new AcceptOAuth2ConsentRequestSession()
