@@ -59,31 +59,34 @@ public class LoginService {
       return new LoginRequestNotFound();
     }
 
-    val maybeInvalidCredentialsResult = checkForInvalidCredentialsResult(loginForm);
-    if (maybeInvalidCredentialsResult.isPresent()) {
-      return maybeInvalidCredentialsResult.get();
+    val maybeSubject = authenticate(loginForm.loginEmail(), loginForm.loginPassword());
+    if (maybeSubject.isEmpty()) {
+      return new LoginDeniedInvalidCredentials();
     }
 
     val completedRequest =
         hydraAdminClient.acceptLoginRequest(
             AcceptLoginRequest.builder()
                 .loginChallenge(loginChallenge)
-                .subject(loginForm.loginEmail())
+                .subject(maybeSubject.get())
                 .remember(loginForm.isRemember())
                 .build());
 
     return new LoginAcceptedFollowRedirect(completedRequest.getRedirectTo());
   }
 
-  private static Optional<LoginDeniedInvalidCredentials> checkForInvalidCredentialsResult(
-      LoginForm loginForm) {
-    // Naive authentication logic. In reality this should delegate to a real authentication system.
-    if (loginForm.loginEmail() == null || loginForm.loginPassword() == null) {
-      return Optional.of(new LoginDeniedInvalidCredentials());
-    }
-    if (!"foo@bar.com".equals(loginForm.loginEmail())
-        || !"password".equals(loginForm.loginPassword())) {
-      return Optional.of(new LoginDeniedInvalidCredentials());
+  /**
+   * Checks the credentials and returns the subject to report to Hydra, or empty if they are
+   * invalid.
+   *
+   * <p>Naive authentication logic. In reality this should delegate to a real authentication system
+   * and return the immutable internal ID of the user it found, not the email that was typed in. The
+   * subject becomes the {@code sub} claim in the tokens Hydra issues, so it should never change or
+   * be reassigned, and emails do both. This demo returns the email for readability.
+   */
+  private static Optional<String> authenticate(String email, String password) {
+    if ("foo@bar.com".equals(email) && "password".equals(password)) {
+      return Optional.of("foo@bar.com");
     }
 
     return Optional.empty();

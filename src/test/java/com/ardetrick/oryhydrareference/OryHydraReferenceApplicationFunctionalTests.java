@@ -261,6 +261,7 @@ public class OryHydraReferenceApplicationFunctionalTests {
     assertThat(token.idToken()).isNotBlank();
 
     val decodedJWT = JWT.decode(token.idToken());
+    assertThat(decodedJWT.getSubject()).isEqualTo("foo@bar.com");
     assertThat(decodedJWT.getClaim("exampleCustomClaimKey").asString())
         .isNotNull()
         .isEqualTo("example custom claim value");
