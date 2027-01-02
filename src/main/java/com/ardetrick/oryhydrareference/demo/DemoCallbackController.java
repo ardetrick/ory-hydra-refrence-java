@@ -5,6 +5,8 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.val;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,10 +46,21 @@ public class DemoCallbackController {
 
   @PostMapping("/callback/exchange")
   public ModelAndView exchange(final ExchangeForm exchangeForm) {
-    val result = demoTokenExchangeService.exchange(exchangeForm);
-
-    return new ModelAndView("tokens")
-        .addObject("tokenResponse", result.prettyTokenResponse())
-        .addObject("idTokenClaims", result.prettyIdTokenClaims());
+    return switch (demoTokenExchangeService.exchange(exchangeForm)) {
+      case ExchangeResult.TokensIssued tokens ->
+          new ModelAndView("tokens")
+              .addObject("tokenResponse", tokens.prettyTokenResponse())
+              .addObject("idTokenClaims", tokens.prettyIdTokenClaims());
+      case ExchangeResult.Failed failed ->
+          new ModelAndView(
+                  "exchange-failed",
+                  HttpStatusCode.valueOf(failed.httpStatus()).is4xxClientError()
+                      ? HttpStatus.BAD_REQUEST
+                      : HttpStatus.BAD_GATEWAY)
+              .addObject("httpStatus", failed.httpStatus())
+              .addObject("body", failed.body());
+      case ExchangeResult.NoResponse() ->
+          new ModelAndView("exchange-failed", HttpStatus.BAD_GATEWAY);
+    };
   }
 }
