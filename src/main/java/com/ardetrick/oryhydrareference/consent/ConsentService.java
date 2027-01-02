@@ -60,28 +60,46 @@ public class ConsentService {
     val consentChallenge = consentForm.consentChallenge();
 
     if (consentForm.isDenied()) {
-      val rejectConsentRequest =
-          RejectConsentRequest.builder()
-              .consentChallenge(consentChallenge)
-              .error("access_denied")
-              .errorDescription("user denied access")
-              .build();
-      val rejectConsentResponse = hydraAdminClient.rejectConsentRequest(rejectConsentRequest);
-      return new Denied(rejectConsentResponse.getRedirectTo());
+      return deny(consentChallenge, "user denied access");
     }
 
     val consentRequest = hydraAdminClient.getConsentRequest(consentChallenge);
+
+    // Hydra does not check the granted scopes against the requested ones, and the form can be
+    // edited
+    // in the browser, so drop anything the client did not ask for.
+    val requestedScopes = consentRequest.getRequestedScope();
+    val submittedScopes = consentForm.scopesOrEmpty();
+    val grantedScopes = requestedScopes.stream().filter(submittedScopes::contains).toList();
+
+    // Hydra also accepts a consent that grants nothing, and the client gets an access token with an
+    // empty scope instead of an error. Report it as a denial, unless the client requested no scopes
+    // and there was nothing to check.
+    if (grantedScopes.isEmpty() && !requestedScopes.isEmpty()) {
+      return deny(consentChallenge, "user granted none of the requested scopes");
+    }
 
     val acceptConsentRequest =
         AcceptConsentRequest.builder()
             .consentChallenge(consentChallenge)
             .remember(consentForm.isRemember())
             .grantAccessTokenAudience(consentRequest.getRequestedAccessTokenAudience())
-            .scopes(consentForm.scopes())
+            .scopes(grantedScopes)
             .build();
 
     val oauth2RedirectTo = hydraAdminClient.acceptConsentRequest(acceptConsentRequest);
 
     return new Accepted(oauth2RedirectTo.getRedirectTo());
+  }
+
+  private ConsentResponse deny(String consentChallenge, String errorDescription) {
+    val rejectConsentRequest =
+        RejectConsentRequest.builder()
+            .consentChallenge(consentChallenge)
+            .error("access_denied")
+            .errorDescription(errorDescription)
+            .build();
+    val rejectConsentResponse = hydraAdminClient.rejectConsentRequest(rejectConsentRequest);
+    return new Denied(rejectConsentResponse.getRedirectTo());
   }
 }

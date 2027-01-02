@@ -25,4 +25,9 @@ public record ConsentForm(
   public boolean isDenied() {
     return deny != null;
   }
+
+  /** As with {@code remember}, a form post with every scope unchecked omits the field entirely. */
+  public List<String> scopesOrEmpty() {
+    return scopes == null ? List.of() : scopes;
+  }
 }
