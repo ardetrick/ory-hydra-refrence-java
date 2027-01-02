@@ -214,7 +214,8 @@ public class OryHydraReferenceApplicationFunctionalTests {
 
   @ParameterizedTest
   @ValueSource(strings = {"/login/usernamePassword", "/consent", "/logout", "/callback/exchange"})
-  void postWithoutCsrfTokenIsRejected(String path) throws IOException, InterruptedException {
+  void postWithoutCsrfTokenShowsTheExpiredPage(String path)
+      throws IOException, InterruptedException {
     val request =
         HttpRequest.newBuilder(URI.create("http://localhost:" + springBootAppPort + path))
             .header("Content-Type", "application/x-www-form-urlencoded")
@@ -223,6 +224,7 @@ public class OryHydraReferenceApplicationFunctionalTests {
     val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
 
     assertThat(response.statusCode()).isEqualTo(403);
+    assertThat(response.body()).contains("This request has expired");
   }
 
   private URI getUriToInitiateFlow() {

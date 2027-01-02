@@ -38,7 +38,10 @@ public class HydraAdminClient {
     try {
       return oAuth2Api().listOAuth2Clients(1000L, null, null, null);
     } catch (ApiException e) {
-      throw new RuntimeException(e);
+      // No challenge is involved, so unlike the calls below this can never be a stale request.
+      throw isOutage(e)
+          ? unavailable(e)
+          : new RuntimeException("unhandled code: " + e.getCode(), e);
     }
   }
 
@@ -116,12 +119,11 @@ public class HydraAdminClient {
   }
 
   private RuntimeException translate(ApiException e) {
-    val code = e.getCode();
-
-    // The SDK reports code 0 when it got no response at all, such as a refused connection.
-    if (code == 0 || code >= 500) {
-      return new HydraUnavailableException("Hydra call failed, code: " + code, e);
+    if (isOutage(e)) {
+      return unavailable(e);
     }
+
+    val code = e.getCode();
 
     if (code == 410) {
       val redirectTo = redirectToFrom(e);
@@ -138,6 +140,15 @@ public class HydraAdminClient {
     }
 
     return new RuntimeException("unhandled code: " + code, e);
+  }
+
+  // The SDK reports code 0 when it got no response at all, such as a refused connection.
+  private static boolean isOutage(ApiException e) {
+    return e.getCode() == 0 || e.getCode() >= 500;
+  }
+
+  private static HydraUnavailableException unavailable(ApiException e) {
+    return new HydraUnavailableException("Hydra call failed, code: " + e.getCode(), e);
   }
 
   private Optional<String> redirectToFrom(ApiException e) {
