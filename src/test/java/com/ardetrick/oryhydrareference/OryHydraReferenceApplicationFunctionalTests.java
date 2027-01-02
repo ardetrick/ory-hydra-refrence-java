@@ -646,19 +646,7 @@ public class OryHydraReferenceApplicationFunctionalTests {
             .testName("quickStartFromLandingPageExchangesTokensInBrowser")
             .build();
 
-    // Re-register this test's client to redirect to the app's own demo callback page, the
-    // configuration the landing page's quick start is built around.
-    val appCallback = "http://localhost:" + springBootAppPort + "/callback";
-    oryHydraContainer.createOrReplaceClient(
-        client ->
-            client
-                .clientId(clientId)
-                .clientSecret(clientSecret)
-                .redirectUris(appCallback)
-                .grantTypes("authorization_code", "refresh_token")
-                .responseTypes("code", "id_token")
-                .scope("openid", "offline_access", "profile")
-                .put("client_name", "Demo Client"));
+    registerClientForAppCallback();
 
     val page = newPage();
 
@@ -680,17 +668,67 @@ public class OryHydraReferenceApplicationFunctionalTests {
     page.screenshot(screenshotPathProducer.screenshotOptionsForStepName("callback-page"));
     assertThat(page.url()).contains("/callback?code=");
 
-    // The credentials are tucked behind a disclosure and pre-filled for the seeded demo client;
-    // this test's client is unique, so expand the section and overwrite them.
-    page.locator("summary:has-text('Client credentials')").click();
-    page.locator("input[id=clientId]").fill(clientId);
-    page.locator("input[id=clientSecret]").fill(clientSecret);
-    page.locator("input[id=exchange]").click();
+    submitExchange(page, clientSecret);
 
     page.waitForLoadState();
     page.screenshot(screenshotPathProducer.screenshotOptionsForStepName("tokens"));
     assertThat(page.content()).contains("access_token");
     assertThat(page.content()).contains("exampleCustomClaimKey");
+  }
+
+  @Test
+  public void failedTokenExchangeIsNotShownAsSuccess() {
+    registerClientForAppCallback();
+    val page = newPage();
+    page.navigate("http://localhost:" + springBootAppPort + "/");
+    page.locator("a[data-testid='start-" + clientId + "']").click();
+    page.locator("input[name=submit]").click();
+    page.locator("input[id=accept]").click();
+    page.waitForURL("**/callback?code=**");
+
+    submitExchange(page, "wrong-secret");
+    assertThat(page.content()).contains("HTTP 401");
+    assertThat(page.content()).contains("invalid_client");
+    assertThat(page.content()).doesNotContain("Success");
+
+    // A wrong secret does not use up the code.
+    page.goBack();
+    submitExchange(page, clientSecret);
+    assertThat(page.content()).contains("access_token");
+
+    // A successful exchange does.
+    page.goBack();
+    submitExchange(page, clientSecret);
+    assertThat(page.content()).contains("HTTP 400");
+    assertThat(page.content()).contains("invalid_grant");
+    assertThat(page.content()).doesNotContain("Success");
+  }
+
+  /**
+   * Re-registers this test's client to redirect to the app's own demo callback page, the
+   * configuration the landing page's quick start is built around.
+   */
+  private void registerClientForAppCallback() {
+    oryHydraContainer.createOrReplaceClient(
+        client ->
+            client
+                .clientId(clientId)
+                .clientSecret(clientSecret)
+                .redirectUris("http://localhost:" + springBootAppPort + "/callback")
+                .grantTypes("authorization_code", "refresh_token")
+                .responseTypes("code", "id_token")
+                .scope("openid", "offline_access", "profile")
+                .put("client_name", "Demo Client"));
+  }
+
+  // The credentials are tucked behind a disclosure and pre-filled for the seeded demo client;
+  // the tests' clients are unique, so expand the section and overwrite them.
+  private void submitExchange(Page page, String secret) {
+    page.locator("summary:has-text('Client credentials')").click();
+    page.locator("input[id=clientId]").fill(clientId);
+    page.locator("input[id=clientSecret]").fill(secret);
+    page.locator("input[id=exchange]").click();
+    page.waitForURL("**/callback/exchange");
   }
 
   /**
