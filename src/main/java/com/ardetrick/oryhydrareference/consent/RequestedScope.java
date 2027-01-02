@@ -16,7 +16,9 @@ public record RequestedScope(String name, String description) {
           "openid", "Confirm your identity",
           "profile", "Access your basic profile",
           "email", "See your email address",
-          "offline_access", "Stay signed in by issuing a refresh token");
+          "offline_access", "Stay signed in by issuing a refresh token",
+          // Hydra's own alias for offline_access; clients registered without a scope get both.
+          "offline", "Stay signed in by issuing a refresh token");
 
   public static List<RequestedScope> fromNames(List<String> names) {
     return names.stream().map(name -> new RequestedScope(name, DESCRIPTIONS.get(name))).toList();
