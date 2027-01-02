@@ -72,7 +72,8 @@ sequenceDiagram
     Hydra->>Client: Access, ID, and refresh tokens
 ```
 
-In the demo, this app also plays the part of the OAuth client.
+In the demo, this app also plays the part of the OAuth client. It protects
+each flow with a `state` value and PKCE.
 
 </details>
 
