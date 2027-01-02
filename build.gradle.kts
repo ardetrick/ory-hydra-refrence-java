@@ -34,10 +34,8 @@ spotless {
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-freemarker")
-    implementation("org.springframework.boot:spring-boot-starter-jersey")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-web")
-    implementation("org.springframework.session:spring-session-core")
     implementation(libs.ory.hydra.client)
 
     testImplementation(libs.testcontainers.ory.hydra)
