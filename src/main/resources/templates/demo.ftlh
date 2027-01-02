@@ -55,7 +55,7 @@ hydra_client=$(docker exec hydra \
     --response-type code,id_token \
     --format json \
     --secret omit-for-random-secret-1 \
-    --scope openid --scope offline \
+    --scope openid --scope offline_access \
     --redirect-uri http://localhost:8080/callback
 )
 

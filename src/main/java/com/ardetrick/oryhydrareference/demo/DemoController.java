@@ -116,7 +116,7 @@ public class DemoController {
         .queryParam("client_id", client.getClientId())
         .queryParam("response_type", "code")
         .queryParam("redirect_uri", redirectUri)
-        .queryParam("scope", scope == null || scope.isBlank() ? "openid offline" : scope)
+        .queryParam("scope", scope == null || scope.isBlank() ? "openid offline_access" : scope)
         .queryParam("state", state);
   }
 }

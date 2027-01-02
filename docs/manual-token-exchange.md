@@ -15,7 +15,7 @@ hydra_client=$(docker exec hydra \
     --response-type code,id_token \
     --format json \
     --secret omit-for-random-secret-1 \
-    --scope openid --scope offline \
+    --scope openid --scope offline_access \
     --redirect-uri http://127.0.0.1:5555/callback
 )
 
@@ -35,7 +35,7 @@ oauth_endpoint="http://localhost:4444/oauth2/auth?\
 client_id=${hydra_client_id}&\
 response_type=code&\
 redirect_uri=${hydra_client_redirect_uri_0}&\
-scope=openid+offline&\
+scope=openid+offline_access&\
 state=123456789"
 
 # Print the endpoint.
@@ -59,6 +59,6 @@ curl -X POST \
   http://127.0.0.1:4444/oauth2/token
 ```
 
-The response contains the access token, a refresh token (because the `offline` scope was
+The response contains the access token, a refresh token (because the `offline_access` scope was
 granted), and an `id_token` JWT (because `openid` was granted). The README's OpenID Connect
 section shows an example of decoding and verifying the id_token.
