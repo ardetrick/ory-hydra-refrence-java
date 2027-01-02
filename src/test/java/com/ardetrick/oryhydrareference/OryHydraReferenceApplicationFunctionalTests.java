@@ -4,6 +4,9 @@ import static com.ardetrick.oryhydrareference.ClientCallBackController.CLIENT_CA
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.mockito.Mockito.verify;
 
+import com.ardetrick.oryhydrareference.demo.DemoTokenExchangeService;
+import com.ardetrick.oryhydrareference.demo.ExchangeResult;
+import com.ardetrick.oryhydrareference.demo.PendingAuthorization;
 import com.ardetrick.oryhydrareference.hydra.HydraAdminClient;
 import com.ardetrick.oryhydrareference.test.utils.ScreenshotPathProducer;
 import com.ardetrick.testcontainers.OryHydraContainer;
@@ -48,6 +51,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.view.RedirectView;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @Slf4j
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -80,6 +84,12 @@ public class OryHydraReferenceApplicationFunctionalTests {
   ArgumentCaptor<String> queryStringConsumerArgumentCaptor = ArgumentCaptor.forClass(String.class);
 
   @Autowired ForwardingController forwardingController;
+
+  @Autowired DemoTokenExchangeService demoTokenExchangeService;
+
+  // The example pair from RFC 7636 appendix B.
+  private static final String RFC_7636_VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+  private static final String RFC_7636_CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 
   // Lifecycle: the Spring context (and its random-port Tomcat) boots before JUnit creates the
   // test instance; @TestInstance(PER_CLASS) reuses that single instance for the whole class,
@@ -308,6 +318,18 @@ public class OryHydraReferenceApplicationFunctionalTests {
   }
 
   private CodeExchangeResponse exchangeCode(String code) {
+    val codeExchangeResponse = postCode(code);
+
+    assertThat(codeExchangeResponse.statusCode()).isEqualTo(200);
+
+    try {
+      return new ObjectMapper().readValue(codeExchangeResponse.body(), CodeExchangeResponse.class);
+    } catch (JsonProcessingException e) {
+      throw new RuntimeException(e);
+    }
+  }
+
+  private HttpResponse<String> postCode(String code) {
     val encodedParams =
         Map.of(
                 "client_id", clientId,
@@ -336,19 +358,9 @@ public class OryHydraReferenceApplicationFunctionalTests {
             .POST(HttpRequest.BodyPublishers.ofString(encodedParams))
             .build();
 
-    HttpResponse<String> codeExchangeResponse;
     try {
-      codeExchangeResponse =
-          HttpClient.newBuilder().build().send(request, HttpResponse.BodyHandlers.ofString());
+      return HttpClient.newBuilder().build().send(request, HttpResponse.BodyHandlers.ofString());
     } catch (IOException | InterruptedException e) {
-      throw new RuntimeException(e);
-    }
-
-    assertThat(codeExchangeResponse.statusCode()).isEqualTo(200);
-
-    try {
-      return new ObjectMapper().readValue(codeExchangeResponse.body(), CodeExchangeResponse.class);
-    } catch (JsonProcessingException e) {
       throw new RuntimeException(e);
     }
   }
@@ -677,31 +689,162 @@ public class OryHydraReferenceApplicationFunctionalTests {
   }
 
   @Test
-  public void failedTokenExchangeIsNotShownAsSuccess() {
+  public void wrongSecretShowsFailureAndCanBeCorrected() {
     registerClientForAppCallback();
     val page = newPage();
-    page.navigate("http://localhost:" + springBootAppPort + "/");
-    page.locator("a[data-testid='start-" + clientId + "']").click();
-    page.locator("input[name=submit]").click();
-    page.locator("input[id=accept]").click();
-    page.waitForURL("**/callback?code=**");
+    completeFlowToAppCallback(page);
 
     submitExchange(page, "wrong-secret");
+    assertThat(page.content()).contains("Token Exchange Failed");
     assertThat(page.content()).contains("HTTP 401");
     assertThat(page.content()).contains("invalid_client");
     assertThat(page.content()).doesNotContain("Success");
 
-    // A wrong secret does not use up the code.
     page.goBack();
     submitExchange(page, clientSecret);
     assertThat(page.content()).contains("access_token");
 
-    // A successful exchange does.
-    page.goBack();
-    submitExchange(page, clientSecret);
-    assertThat(page.content()).contains("HTTP 400");
-    assertThat(page.content()).contains("invalid_grant");
-    assertThat(page.content()).doesNotContain("Success");
+    // The flow is finished, so its callback page cannot be used again.
+    val response = page.goBack();
+    assertThat(response.status()).isEqualTo(400);
+    assertThat(page.content()).contains("does not match a flow in progress");
+  }
+
+  // Two different clients, because Hydra itself allows only one login at a time per client and
+  // browser: starting a second one replaces its CSRF cookie and the first fails.
+  @Test
+  public void overlappingFlowsInTwoTabsDoNotInterfere() {
+    val browserContext = browser.newContext();
+    val firstTab = browserContext.newPage();
+    val secondTab = browserContext.newPage();
+
+    registerClientForAppCallback();
+    startFlow(firstTab);
+    clientId = "test-client-" + UUID.randomUUID();
+    registerClientForAppCallback();
+    completeFlowToAppCallback(secondTab);
+    logInAndConsent(firstTab);
+
+    submitExchange(firstTab, clientSecret);
+    assertThat(firstTab.content()).contains("access_token");
+    submitExchange(secondTab, clientSecret);
+    assertThat(secondTab.content()).contains("access_token");
+  }
+
+  @Test
+  public void twoFinishedFlowsForOneClientCanBeExchangedInAnyOrder() {
+    registerClientForAppCallback();
+    val browserContext = browser.newContext();
+    val firstTab = browserContext.newPage();
+    val secondTab = browserContext.newPage();
+    completeFlowToAppCallback(firstTab);
+    completeFlowToAppCallback(secondTab);
+
+    submitExchange(secondTab, clientSecret);
+    assertThat(secondTab.content()).contains("access_token");
+    submitExchange(firstTab, clientSecret);
+    assertThat(firstTab.content()).contains("access_token");
+  }
+
+  @Test
+  public void linkToRedirectUriServedElsewhereGoesStraightToHydraWithoutPkce() {
+    // The default test client redirects to ClientCallBackController, not the app's own callback.
+    val page = newPage();
+    val landingPage = "http://localhost:" + springBootAppPort + "/";
+    page.navigate(landingPage);
+
+    val link = page.locator("a[href*='client_id=" + clientId + "']").getAttribute("href");
+    assertThat(link).startsWith(oryHydraContainer.publicBaseUriString() + "/oauth2/auth?");
+    assertThat(link).contains("state=");
+    assertThat(link).doesNotContain("code_challenge");
+
+    // The start endpoint only starts flows this app can finish.
+    page.navigate(landingPage + "demo/start?client_id=" + clientId);
+    assertThat(page.url()).isEqualTo(landingPage);
+  }
+
+  @Test
+  public void callbackFromAnotherBrowserIsRejected() {
+    registerClientForAppCallback();
+    val attacker = newPage();
+    completeFlowToAppCallback(attacker);
+
+    // newPage() opens a separate browser context, so the victim has a different session.
+    val victim = newPage();
+    val response = victim.navigate(attacker.url());
+
+    assertThat(response.status()).isEqualTo(400);
+    assertThat(victim.locator("#exchange").count()).isEqualTo(0);
+  }
+
+  @Test
+  public void deniedConsentIsShownOnAppCallback() {
+    registerClientForAppCallback();
+    val page = newPage();
+    startFlow(page);
+    page.locator("input[name=submit]").click();
+    page.locator("input[id=reject]").click();
+    page.waitForURL("**/callback?error=**");
+
+    assertThat(page.content()).contains("access_denied");
+  }
+
+  /** The code alone must not be enough: it is useless without the verifier in the session. */
+  @Test
+  public void hydraRejectsCodeFromDemoFlowWithoutVerifier() {
+    registerClientForAppCallback();
+    val page = newPage();
+    completeFlowToAppCallback(page);
+    val code =
+        UriComponentsBuilder.fromUriString(page.url()).build().getQueryParams().getFirst("code");
+
+    redirectUri = appCallbackUri();
+    val response = postCode(code);
+
+    assertThat(response.statusCode()).isEqualTo(400);
+    assertThat(response.body()).contains("invalid_grant");
+  }
+
+  @Test
+  public void hydraRejectsWrongVerifier() {
+    val code = codeForChallenge(RFC_7636_CHALLENGE);
+
+    assertInvalidGrant(exchangeThroughApp(code, "wrong-verifier-wrong-verifier-wrong-verifier"));
+  }
+
+  @Test
+  public void hydraRejectsReusedCode() {
+    val code = codeForChallenge(RFC_7636_CHALLENGE);
+
+    assertThat(exchangeThroughApp(code, RFC_7636_VERIFIER))
+        .isInstanceOf(ExchangeResult.TokensIssued.class);
+    assertInvalidGrant(exchangeThroughApp(code, RFC_7636_VERIFIER));
+  }
+
+  private String codeForChallenge(String challenge) {
+    val page = newPage();
+    page.navigate(
+        getUriToInitiateFlow() + "&code_challenge=" + challenge + "&code_challenge_method=S256");
+    page.locator("input[name=submit]").click();
+    page.locator("input[id=accept]").click();
+    page.waitForURL("**/client/callback?code=**");
+    return getCodeFromCallbackCaptor();
+  }
+
+  private ExchangeResult exchangeThroughApp(String code, String codeVerifier) {
+    return demoTokenExchangeService.exchange(
+        new PendingAuthorization(clientId, redirectUri, codeVerifier, code), clientSecret);
+  }
+
+  private static void assertInvalidGrant(ExchangeResult result) {
+    assertThat(result).isInstanceOf(ExchangeResult.Failed.class);
+    val failed = (ExchangeResult.Failed) result;
+    assertThat(failed.httpStatus()).isEqualTo(400);
+    assertThat(failed.body()).contains("invalid_grant");
+  }
+
+  private String appCallbackUri() {
+    return "http://localhost:" + springBootAppPort + "/callback";
   }
 
   /**
@@ -714,18 +857,38 @@ public class OryHydraReferenceApplicationFunctionalTests {
             client
                 .clientId(clientId)
                 .clientSecret(clientSecret)
-                .redirectUris("http://localhost:" + springBootAppPort + "/callback")
+                .redirectUris(appCallbackUri())
                 .grantTypes("authorization_code", "refresh_token")
                 .responseTypes("code", "id_token")
                 .scope("openid", "offline_access", "profile")
                 .put("client_name", "Demo Client"));
   }
 
-  // The credentials are tucked behind a disclosure and pre-filled for the seeded demo client;
-  // the tests' clients are unique, so expand the section and overwrite them.
+  private void startFlow(Page page) {
+    page.navigate("http://localhost:" + springBootAppPort + "/");
+    page.locator("a[data-testid='start-" + clientId + "']").click();
+    page.waitForURL("**/login?**");
+  }
+
+  private void logInAndConsent(Page page) {
+    page.locator("input[name=submit]").click();
+    page.waitForURL(url -> url.contains("/consent?") || url.contains("/callback?"));
+    // Consent is remembered per client, so a second flow in the same test skips it.
+    if (page.url().contains("/consent?")) {
+      page.locator("input[id=accept]").click();
+    }
+    page.waitForURL("**/callback?code=**");
+  }
+
+  private void completeFlowToAppCallback(Page page) {
+    startFlow(page);
+    logInAndConsent(page);
+  }
+
+  // The secret is tucked behind a disclosure and pre-filled for the seeded demo client; the
+  // tests' clients have a different one, so expand the section and overwrite it.
   private void submitExchange(Page page, String secret) {
     page.locator("summary:has-text('Client credentials')").click();
-    page.locator("input[id=clientId]").fill(clientId);
     page.locator("input[id=clientSecret]").fill(secret);
     page.locator("input[id=exchange]").click();
     page.waitForURL("**/callback/exchange");

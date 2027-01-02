@@ -63,7 +63,8 @@ class DemoTokenExchangeServiceTest {
 
   private ExchangeResult exchange() {
     return service.exchange(
-        new ExchangeForm("code", "http://localhost/callback", "client", "secret"));
+        new PendingAuthorization("client", "http://localhost/callback", "verifier", "code"),
+        "secret");
   }
 
   private void respondWith(int status, String body) {
