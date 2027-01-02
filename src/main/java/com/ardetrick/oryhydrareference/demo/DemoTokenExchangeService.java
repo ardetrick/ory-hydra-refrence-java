@@ -40,20 +40,22 @@ public class DemoTokenExchangeService {
 
   @NonNull HydraAdminClient.Properties properties;
 
-  public ExchangeResult exchange(@NonNull final ExchangeForm exchangeForm) {
+  public ExchangeResult exchange(
+      @NonNull final PendingAuthorization authorization, @NonNull final String clientSecret) {
     val form =
         "grant_type=authorization_code"
             + "&code="
-            + URLEncoder.encode(exchangeForm.code(), StandardCharsets.UTF_8)
+            + URLEncoder.encode(authorization.code(), StandardCharsets.UTF_8)
             + "&redirect_uri="
-            + URLEncoder.encode(exchangeForm.redirectUri(), StandardCharsets.UTF_8)
+            + URLEncoder.encode(authorization.redirectUri(), StandardCharsets.UTF_8)
             + "&client_id="
-            + URLEncoder.encode(exchangeForm.clientId(), StandardCharsets.UTF_8);
+            + URLEncoder.encode(authorization.clientId(), StandardCharsets.UTF_8)
+            + "&code_verifier="
+            + URLEncoder.encode(authorization.codeVerifier(), StandardCharsets.UTF_8);
     val basicAuth =
         Base64.getEncoder()
             .encodeToString(
-                (exchangeForm.clientId() + ":" + exchangeForm.clientSecret())
-                    .getBytes(StandardCharsets.UTF_8));
+                (authorization.clientId() + ":" + clientSecret).getBytes(StandardCharsets.UTF_8));
     val request =
         HttpRequest.newBuilder(URI.create(properties.getPublicBasePath() + "/oauth2/token"))
             .timeout(Duration.ofSeconds(10))

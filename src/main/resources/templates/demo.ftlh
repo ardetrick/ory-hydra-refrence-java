@@ -26,8 +26,9 @@ the authorization code for real tokens.</p>
           <a data-testid="start-${client.id()}" href="${link.url()}">Start the OAuth flow</a>
         <#else>
           <a href="${link.url()}">Start the OAuth flow</a> — redirects to
-          <code>${link.redirectUri()}</code>, which this app does not serve; copy the
-          <code>code</code> query parameter from the browser afterwards.
+          <code>${link.redirectUri()}</code>, which this app does not serve. Copy the
+          <code>code</code> query parameter from the browser afterwards and exchange it yourself.
+          This link does not use PKCE, and nothing checks the returned <code>state</code>.
         </#if>
       </li>
     </#list>
