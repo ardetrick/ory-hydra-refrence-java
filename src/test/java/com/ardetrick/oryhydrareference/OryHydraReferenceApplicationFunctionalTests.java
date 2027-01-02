@@ -502,6 +502,38 @@ public class OryHydraReferenceApplicationFunctionalTests {
   }
 
   @Test
+  public void allowingAccessWithNoScopesCheckedRedirectsToClientWithAccessDeniedError() {
+    val screenshotPathProducer =
+        ScreenshotPathProducer.builder()
+            .testName("allowingAccessWithNoScopesCheckedRedirectsToClientWithAccessDeniedError")
+            .build();
+
+    val page = newPage();
+
+    page.navigate(getUriToInitiateFlow().toString());
+    page.screenshot(screenshotPathProducer.screenshotOptionsForStepName("initial-load"));
+
+    page.locator("input[name=loginEmail]").fill("foo@bar.com");
+    page.locator("input[name=loginPassword]").fill("password");
+    page.locator("input[name=submit]").click();
+
+    page.waitForLoadState();
+    page.locator("input[id=scopes-openid]").uncheck();
+    page.locator("input[id=scopes-offline_access]").uncheck();
+    page.locator("input[id=scopes-profile]").uncheck();
+    page.screenshot(screenshotPathProducer.screenshotOptionsForStepName("after-uncheck-scopes"));
+
+    page.locator("input[id=accept]").click();
+
+    page.waitForLoadState();
+    page.screenshot(screenshotPathProducer.screenshotOptionsForStepName("after-consent-submit"));
+
+    val queryString = getCallbackQueryString();
+    assertThat(queryString).contains("error=access_denied");
+    assertThat(queryString).doesNotContain("code=");
+  }
+
+  @Test
   public void skipLoginScreenOnSecondFlowWhenLoginRememberMeIsUsed() {
     val screenshotPathProducer =
         ScreenshotPathProducer.builder()
