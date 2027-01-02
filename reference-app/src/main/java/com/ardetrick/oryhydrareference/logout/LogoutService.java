@@ -4,7 +4,6 @@ import com.ardetrick.oryhydrareference.hydra.HydraAdminClient;
 import com.ardetrick.oryhydrareference.logout.LogoutResult.DisplayLogoutUI;
 import com.ardetrick.oryhydrareference.logout.LogoutResult.LogoutAcceptedFollowRedirect;
 import com.ardetrick.oryhydrareference.logout.LogoutResult.LogoutCancelledReturnHome;
-import com.ardetrick.oryhydrareference.logout.LogoutResult.LogoutRequestNotFound;
 import lombok.AccessLevel;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
@@ -20,12 +19,9 @@ public class LogoutService {
   @NonNull HydraAdminClient hydraAdminClient;
 
   public LogoutResult processInitialLogoutRequest(@NonNull final String logoutChallenge) {
-    val maybeLogoutRequest = hydraAdminClient.getLogoutRequest(logoutChallenge);
-    if (maybeLogoutRequest.isEmpty()) {
-      return new LogoutRequestNotFound();
-    }
+    val logoutRequest = hydraAdminClient.getLogoutRequest(logoutChallenge);
 
-    return new DisplayLogoutUI(logoutChallenge, maybeLogoutRequest.get().getSubject());
+    return new DisplayLogoutUI(logoutChallenge, logoutRequest.getSubject());
   }
 
   public LogoutResult processLogoutForm(@NonNull final LogoutForm logoutForm) {

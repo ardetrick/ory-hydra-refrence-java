@@ -5,7 +5,6 @@ import com.ardetrick.oryhydrareference.hydra.HydraAdminClient;
 import com.ardetrick.oryhydrareference.login.LoginResult.LoginAcceptedFollowRedirect;
 import com.ardetrick.oryhydrareference.login.LoginResult.LoginDeniedInvalidCredentials;
 import com.ardetrick.oryhydrareference.login.LoginResult.LoginNotSkippableDisplayLoginUI;
-import com.ardetrick.oryhydrareference.login.LoginResult.LoginRequestNotFound;
 import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.NonNull;
@@ -24,12 +23,7 @@ public class LoginService {
   @NonNull HydraAdminClient hydraAdminClient;
 
   public LoginResult processInitialLoginRequest(@NonNull String loginChallenge) {
-    val maybeLoginRequest = hydraAdminClient.getLoginRequest(loginChallenge);
-    if (maybeLoginRequest.isEmpty()) {
-      return new LoginRequestNotFound();
-    }
-
-    val loginRequest = maybeLoginRequest.get();
+    val loginRequest = hydraAdminClient.getLoginRequest(loginChallenge);
 
     if (loginRequest.getSkip()) {
       // skip=true means Hydra recognized an existing remembered login session (only a prior
@@ -54,10 +48,8 @@ public class LoginService {
 
   public LoginResult processSubmittedLoginRequest(
       @NonNull String loginChallenge, LoginForm loginForm) {
-    val maybeLoginRequest = hydraAdminClient.getLoginRequest(loginChallenge);
-    if (maybeLoginRequest.isEmpty()) {
-      return new LoginRequestNotFound();
-    }
+    // Checked before the credentials so a stale form is reported as stale, not as a bad password.
+    hydraAdminClient.getLoginRequest(loginChallenge);
 
     val maybeInvalidCredentialsResult = checkForInvalidCredentialsResult(loginForm);
     if (maybeInvalidCredentialsResult.isPresent()) {

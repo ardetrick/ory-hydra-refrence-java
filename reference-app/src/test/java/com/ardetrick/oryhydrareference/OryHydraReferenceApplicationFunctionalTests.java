@@ -32,6 +32,9 @@ import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -636,6 +639,72 @@ public class OryHydraReferenceApplicationFunctionalTests {
     page.screenshot(screenshotPathProducer.screenshotOptionsForStepName("tokens"));
     assertThat(page.content()).contains("access_token");
     assertThat(page.content()).contains("exampleCustomClaimKey");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/login?login_challenge=unknown",
+        "/login?login_challenge=",
+        "/consent?consent_challenge=unknown",
+        "/consent?consent_challenge=",
+        "/logout?logout_challenge=unknown",
+        "/logout?logout_challenge=",
+      })
+  public void openingAStaleLinkShowsTheExpiredPage(String path) {
+    val page = newPage();
+
+    val response = page.navigate("http://localhost:" + springBootAppPort + path);
+
+    assertThat(response.status()).isEqualTo(410);
+    assertThat(page.content()).contains("This request has expired");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "/login/usernamePassword, loginChallenge=unknown&loginEmail=foo@bar.com&loginPassword=password",
+    "/consent, consentChallenge=unknown&scopes=openid",
+    "/consent, consentChallenge=unknown&deny=Deny",
+    "/logout, logoutChallenge=unknown",
+    "/logout, logoutChallenge=unknown&cancel=Cancel",
+  })
+  public void submittingAStaleFormShowsTheExpiredPage(String path, String form)
+      throws IOException, InterruptedException {
+    val request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + springBootAppPort + path))
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .POST(HttpRequest.BodyPublishers.ofString(form))
+            .build();
+
+    val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+
+    assertThat(response.statusCode()).isEqualTo(410);
+    assertThat(response.body()).contains("This request has expired");
+  }
+
+  @Test
+  public void reopeningACompletedLogoutFollowsHydrasRedirect() {
+    val screenshotPathProducer =
+        ScreenshotPathProducer.builder()
+            .testName("reopeningACompletedLogoutFollowsHydrasRedirect")
+            .build();
+
+    val page = newPage();
+    completeFullFlowWithLoginRemember(page, screenshotPathProducer);
+
+    page.navigate(oryHydraContainer.publicBaseUriString() + "/oauth2/sessions/logout");
+    page.waitForLoadState();
+    val logoutPageUrl = page.url();
+    assertThat(logoutPageUrl).contains("/logout?logout_challenge=");
+
+    page.locator("input[id=confirm]").click();
+    page.waitForLoadState();
+
+    // Hydra answers 410 with a redirect_to relative to its own origin. Followed correctly it ends
+    // where the original logout did; resolved against this app it would be a 404.
+    page.navigate(logoutPageUrl);
+    page.waitForLoadState();
+    assertThat(page.url()).contains("/oauth2/fallbacks/logout");
   }
 
   /**

@@ -2,7 +2,6 @@ package com.ardetrick.oryhydrareference.login;
 
 import com.ardetrick.oryhydrareference.login.LoginResult.LoginAcceptedFollowRedirect;
 import com.ardetrick.oryhydrareference.login.LoginResult.LoginNotSkippableDisplayLoginUI;
-import com.ardetrick.oryhydrareference.login.LoginResult.LoginRequestNotFound;
 import com.ardetrick.oryhydrareference.modelandview.ModelAndViewUtils;
 import lombok.NonNull;
 import lombok.experimental.UtilityClass;
@@ -32,7 +31,6 @@ public class LoginModelAndViewMapper {
 
         yield loginModelAndView;
       }
-      case LoginRequestNotFound ignored -> ModelAndViewUtils.redirectToDifferentContext("/");
     };
   }
 }
